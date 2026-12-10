@@ -4,10 +4,11 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 if [[ ${1:-} == --system ]]; then
+  # The rule is written here first: piping into `sudo tee` breaks when sudo asks for a password.
+  mkdir -p "$here/build"
+  sed "s/@USER@/$USER/g" "$here/system/50-omarchy-framework-fan.rules.in" >"$here/build/50-omarchy-framework-fan.rules"
   cat <<CMD
-sudo install -m 0644 "$here/system/omarchy-framework-fan@.service" /etc/systemd/system/
-sed "s/@USER@/$USER/g" "$here/system/50-omarchy-framework-fan.rules.in" | sudo tee /etc/polkit-1/rules.d/50-omarchy-framework-fan.rules >/dev/null
-sudo systemctl daemon-reload
+sudo install -m 0644 "$here/system/omarchy-framework-fan@.service" /etc/systemd/system/ && sudo install -m 0644 "$here/build/50-omarchy-framework-fan.rules" /etc/polkit-1/rules.d/ && sudo systemctl daemon-reload
 CMD
   exit 0
 fi
