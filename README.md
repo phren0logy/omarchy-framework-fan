@@ -1,5 +1,10 @@
 # omarchy-framework-fan
 
+> **Archived.** Use [omacom/omarchy#4593](https://github.com/omacom/omarchy/pull/4593) instead: it
+> brings theme-following fan colour into Omarchy itself, and is more complete (sudoers wrapper,
+> migration, per-theme overrides, calibration). This repo stays as a record of the gradient and
+> saturation ideas offered there.
+
 Lights the Framework Desktop's ARGB fan (the Cooler Master 120 mm fan with 8 LEDs) in your
 [Omarchy](https://omarchy.org) theme's lighting colour. It updates on every theme switch, and
 again after boot, because the fan forgets its colour at power-off.
