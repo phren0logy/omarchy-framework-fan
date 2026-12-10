@@ -1,0 +1,5 @@
+#!/bin/bash
+# omarchy-framework-fan: the fan follows the theme (and forgets its colour at power-off).
+log="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-framework-fan.log"
+( sleep 0.5; omarchy-framework-fan >>"$log" 2>&1 ) &
+disown

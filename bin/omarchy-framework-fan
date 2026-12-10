@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Set the Framework Desktop's ARGB fan to the current Omarchy theme's lighting colour.
+
+The colour is Omarchy's own: the theme's keyboard.rgb (which Omarchy's keyboard scripts use),
+else its accent; a grey one becomes the theme's blue, as Omarchy does for its icons. It is then
+stretched towards full saturation and brightness, since LEDs wash pale colours out to white.
+Runs framework_tool through the omarchy-framework-fan@RRGGBB system unit (root, allowed by a
+narrow polkit rule).
+
+  omarchy-framework-fan            set the fan from the current theme
+  omarchy-framework-fan --print    print the colour only
+"""
+import colorsys, os, re, subprocess, sys, tomllib
+from pathlib import Path
+
+THEME = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "omarchy/current/theme"
+
+
+def rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def colour():
+    colors = tomllib.loads((THEME / "colors.toml").read_text())
+    c = None
+    kb = THEME / "keyboard.rgb"
+    if kb.is_file() and re.fullmatch(r"#?[0-9A-Fa-f]{6}", kb.read_text().strip()):
+        c = "#" + kb.read_text().strip().lstrip("#")
+    c = c or colors["accent"]
+    sat = lambda x: colorsys.rgb_to_hsv(*rgb(x))[1]
+    if sat(c) < 0.12 and sat(colors.get("blue", c)) >= 0.12:
+        c = colors["blue"]
+    h, s, v = colorsys.rgb_to_hsv(*rgb(c))
+    if s >= 0.12:
+        s = 0.55 + 0.45 * s
+    v = 0.65 + 0.35 * v
+    return "".join(f"{round(x * 255):02x}" for x in colorsys.hsv_to_rgb(h, s, v))
+
+
+def main():
+    c = colour()
+    if "--print" in sys.argv:
+        print("#" + c)
+        return 0
+    r = subprocess.run(["systemctl", "start", "--no-block", "--no-ask-password", f"omarchy-framework-fan@{c}.service"],
+                       capture_output=True, text=True)
+    print(f"omarchy-framework-fan: #{c}" if r.returncode == 0 else f"omarchy-framework-fan: {r.stderr.strip()}", file=sys.stderr)
+    return r.returncode
+
+
+sys.exit(main())
