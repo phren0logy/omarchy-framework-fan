@@ -2,18 +2,21 @@
 """Set the Framework Desktop's ARGB fan to the current Omarchy theme's lighting colour.
 
 The colour is Omarchy's own: the theme's keyboard.rgb (which Omarchy's keyboard scripts use),
-else its accent; a grey one becomes the theme's blue, as Omarchy does for its icons. It is then
-stretched towards full saturation and brightness, since LEDs wash pale colours out to white.
-Runs framework_tool through the omarchy-framework-fan@RRGGBB system unit (root, allowed by a
-narrow polkit rule).
+else its accent; a grey one becomes the theme's blue, as Omarchy does for its icons. If the
+theme defines a border gradient (hyprland_active_border, which Omarchy uses for the focused
+window), its colours are spread around the fan's 8 LEDs instead. Each colour is stretched
+towards full saturation and brightness, since LEDs wash pale colours out to white.
+Runs framework_tool through the omarchy-framework-fan@<8 colours> system unit (root, allowed by
+a narrow polkit rule).
 
   omarchy-framework-fan            set the fan from the current theme
-  omarchy-framework-fan --print    print the colour only
+  omarchy-framework-fan --print    print the colours only
 """
 import colorsys, os, re, subprocess, sys, tomllib
 from pathlib import Path
 
 THEME = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "omarchy/current/theme"
+LEDS = 8
 
 
 def rgb(h):
@@ -21,8 +24,17 @@ def rgb(h):
     return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
-def colour():
-    colors = tomllib.loads((THEME / "colors.toml").read_text())
+def led(c):
+    """Stretched (not clamped) towards full saturation and brightness; a grey stays grey."""
+    h, s, v = colorsys.rgb_to_hsv(*rgb(c))
+    if s >= 0.12:
+        s = 0.55 + 0.45 * s
+    v = 0.65 + 0.35 * v
+    return "".join(f"{round(x * 255):02x}" for x in colorsys.hsv_to_rgb(h, s, v))
+
+
+def lighting(colors):
+    """Omarchy's lighting colour: keyboard.rgb, else accent; grey becomes blue."""
     c = None
     kb = THEME / "keyboard.rgb"
     if kb.is_file() and re.fullmatch(r"#?[0-9A-Fa-f]{6}", kb.read_text().strip()):
@@ -31,22 +43,55 @@ def colour():
     sat = lambda x: colorsys.rgb_to_hsv(*rgb(x))[1]
     if sat(c) < 0.12 and sat(colors.get("blue", c)) >= 0.12:
         c = colors["blue"]
-    h, s, v = colorsys.rgb_to_hsv(*rgb(c))
-    if s >= 0.12:
-        s = 0.55 + 0.45 * s
-    v = 0.65 + 0.35 * v
-    return "".join(f"{round(x * 255):02x}" for x in colorsys.hsv_to_rgb(h, s, v))
+    return c
+
+
+def gradient(colors):
+    """The colours of the theme's hyprland_active_border, if it names two or more."""
+    stops = []
+    for part in str(colors.get("hyprland_active_border", "")).split():
+        if part.endswith("deg"):
+            continue
+        m = re.fullmatch(r"(?:rgba?\()?#?([0-9A-Fa-f]{6})(?:[0-9A-Fa-f]{2})?\)?", part)
+        if m:
+            stops.append("#" + m.group(1))
+        elif re.fullmatch(r"#[0-9A-Fa-f]{6}", str(colors.get(part, ""))):
+            stops.append(colors[part])  # Omarchy also accepts palette names here
+    # A grey gradient would light the fan near-white: use the solid colour (grey becomes blue).
+    if len(stops) < 2 or any(colorsys.rgb_to_hsv(*rgb(c))[1] < 0.12 for c in stops):
+        return None
+    return stops
+
+
+def spread(stops, n):
+    """n colours evenly along the stops."""
+    out = []
+    for i in range(n):
+        t = i / (n - 1) * (len(stops) - 1)
+        a = min(int(t), len(stops) - 2)
+        f = t - a
+        out.append("#" + "".join(f"{round((x * (1 - f) + y * f) * 255):02x}" for x, y in zip(rgb(stops[a]), rgb(stops[a + 1]))))
+    return out
+
+
+def colours(colors):
+    """The fan's 8 LED colours, as six hex digits each."""
+    stops = gradient(colors)
+    if stops:
+        return [led(c) for c in spread(stops, LEDS)]
+    return [led(lighting(colors))] * LEDS
 
 
 def main():
-    c = colour()
+    cs = colours(tomllib.loads((THEME / "colors.toml").read_text()))
     if "--print" in sys.argv:
-        print("#" + c)
+        print(" ".join("#" + c for c in cs))
         return 0
-    r = subprocess.run(["systemctl", "start", "--no-block", "--no-ask-password", f"omarchy-framework-fan@{c}.service"],
-                       capture_output=True, text=True)
-    print(f"omarchy-framework-fan: #{c}" if r.returncode == 0 else f"omarchy-framework-fan: {r.stderr.strip()}", file=sys.stderr)
+    unit = f"omarchy-framework-fan@{'-'.join(cs)}.service"
+    r = subprocess.run(["systemctl", "start", "--no-block", "--no-ask-password", unit], capture_output=True, text=True)
+    print(f"omarchy-framework-fan: {' '.join('#' + c for c in cs)}" if r.returncode == 0 else f"omarchy-framework-fan: {r.stderr.strip()}", file=sys.stderr)
     return r.returncode
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,7 +1,8 @@
 [Unit]
-Description=Framework Desktop fan LEDs to #%i (omarchy-framework-fan)
-# The instance is the colour as six hex digits; the polkit rule allows only that form.
+Description=Framework Desktop fan LEDs (omarchy-framework-fan)
+# The instance is the 8 LED colours as hex, joined by "-": RRGGBB-RRGGBB-...-RRGGBB.
+# The polkit rule allows only that form; it is checked again here before it reaches root.
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/framework_tool --rgbkbd 0 0x%i 0x%i 0x%i 0x%i 0x%i 0x%i 0x%i 0x%i
+ExecStart=/usr/bin/bash -c '[[ $$1 =~ ^[0-9a-f]{6}(-[0-9a-f]{6}){7}$ ]] || exit 2; IFS=- read -ra c <<<"$$1"; exec /usr/bin/framework_tool --rgbkbd 0 "$${c[@]/#/0x}"' _ %i
