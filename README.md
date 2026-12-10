@@ -5,7 +5,7 @@ Lights the Framework Desktop's ARGB fan (the Cooler Master 120 mm fan with 8 LED
 again after boot, because the fan forgets its colour at power-off.
 
 It works on its own. No MasterHUB or other software is needed. Hub theming is a separate
-project, [omarchy-masterhub](../omarchy-masterhub).
+project, [omarchy-masterhub](https://github.com/phren0logy/omarchy-masterhub).
 
 ## The colour
 
@@ -25,7 +25,7 @@ project, [omarchy-masterhub](../omarchy-masterhub).
 ## Install
 
 ```sh
-git clone <this repo> ~/github/omarchy-framework-fan
+git clone https://github.com/phren0logy/omarchy-framework-fan ~/github/omarchy-framework-fan
 ~/github/omarchy-framework-fan/install.sh            # user part: command and hooks, no root
 ~/github/omarchy-framework-fan/install.sh --system   # prints the root commands to run yourself
 ```
@@ -58,3 +58,7 @@ rm ~/.local/bin/omarchy-framework-fan ~/.config/omarchy/hooks/{theme-set,post-bo
 sudo rm /etc/systemd/system/omarchy-framework-fan@.service /etc/polkit-1/rules.d/50-omarchy-framework-fan.rules
 sudo systemctl daemon-reload
 ```
+
+## License
+
+MIT
